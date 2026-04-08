@@ -5,68 +5,57 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import axios from 'axios';
 
-function CalendarView() {
+export default function CalendarView() {
   const [events, setEvents] = useState([]);
 
   useEffect(() => {
-    loadAppointments();
+    loadEvents();
   }, []);
 
-  const loadAppointments = async () => {
+  const loadEvents = async () => {
     try {
       const res = await axios.get('http://localhost:5000/api/appointments/today');
-      setEvents(res.data.map(apt => ({
-        id: apt._id,
-        title: `${apt.visitorName || 'Meeting'} - ${apt.title}`,
-        start: apt.startTime,
-        end: apt.endTime,
-        backgroundColor: '#1976d2',
-        borderColor: '#1976d2'
+      setEvents(res.data.map(event => ({
+        title: `${event.visitorName} - ${event.title}`,
+        start: event.startTime,
+        end: event.endTime,
+        backgroundColor: '#1976d2'
       })));
-    } catch (error) {
-      console.log('No appointments');
+    } catch (e) {
+      console.log('No appointments yet');
     }
   };
 
-  const handleDateClick = (arg) => {
-    const title = prompt('Event title:') || 'Meeting';
-    const visitor = prompt('Visitor name:') || 'TBD';
-    
-    const appointment = {
-      title,
-      visitorName: visitor,
-      employeeId: 'EMP001',
-      startTime: arg.dateStr + 'T10:00:00',
-      endTime: arg.dateStr + 'T11:00:00',
-      room: 'Conference A'
-    };
-    
-    axios.post('http://localhost:5000/api/appointments', appointment)
-      .then(() => loadAppointments());
+  const addEvent = (arg) => {
+    const title = prompt('Event Title:');
+    if (title) {
+      const visitor = prompt('Visitor:') || 'TBD';
+      axios.post('http://localhost:5000/api/appointments', {
+        title,
+        visitorName: visitor,
+        startTime: arg.dateStr + 'T10:00:00',
+        endTime: arg.dateStr + 'T11:00:00'
+      }).then(loadEvents);
+    }
   };
 
   return (
-    <div style={{ background: 'white', padding: 25, borderRadius: 20, boxShadow: '0 15px 35px rgba(0,0,0,0.1)' }}>
-      <h2 style={{ marginTop: 0, color: '#ff9800' }}>📅 Appointments Calendar</h2>
+    <div style={{ padding: 20, background: 'white', borderRadius: 15, margin: 20 }}>
+      <h3>📅 Appointments Calendar</h3>
       <FullCalendar
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
-        initialView="dayGridMonth"
+        initialView="timeGridWeek"
         headerToolbar={{
           left: 'prev,next today',
           center: 'title',
-          right: 'dayGridMonth,timeGridWeek,timeGridDay'
+          right: 'timeGridWeek,timeGridDay'
         }}
         events={events}
-        dateClick={handleDateClick}
-        height={600}
-        eventClick={(info) => alert(`Event: ${info.event.title}`)}
-        editable={true}
-        selectable={true}
-        selectMirror={true}
-        dayMaxEvents={3}
+        dateClick={addEvent}
+        height="500"
+        slotMinTime="08:00:00"
+        slotMaxTime="20:00:00"
       />
     </div>
   );
 }
-
-export default CalendarView;

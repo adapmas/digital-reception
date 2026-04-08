@@ -7,6 +7,12 @@ app.use(express.json());
 
 let employees = [{ employeeId: 'EMP001', isClockedIn: false }];
 let visitors = [];
+let appointments = [];
+let rooms = [
+  { id: 'A', name: 'Conference A', available: true },
+  { id: 'B', name: 'Conference B', available: true },
+  { id: 'C', name: 'Meeting Room', available: true }
+];
 
 // 🕐 CLOCK IN/OUT
 app.post('/api/employees/clock', (req, res) => {
@@ -42,9 +48,6 @@ app.get('/api/visitors/today', (req, res) => {
   res.json(visitors.slice(0, 10));
 });
 
-// Add after visitor routes
-let appointments = [];
-
 // 📅 APPOINTMENTS
 app.get('/api/appointments/today', (req, res) => {
   const today = new Date();
@@ -56,17 +59,42 @@ app.get('/api/appointments/today', (req, res) => {
 app.post('/api/appointments', (req, res) => {
   const appointment = { _id: Date.now(), ...req.body };
   appointments.push(appointment);
-  console.log(`📅 New appointment: ${appointment.title}`);
+  console.log(`📅 New: ${appointment.title}`);
   res.json(appointment);
+});
+
+// 🏢 ROOMS
+app.get('/api/rooms/available', (req, res) => {
+  res.json(rooms.filter(r => r.available));
+});
+
+app.post('/api/rooms/book', (req, res) => {
+  const { roomId } = req.body;
+  const room = rooms.find(r => r.id === roomId);
+  if (room && room.available) {
+    room.available = false;
+    setTimeout(() => { room.available = true; }, 3600000); // 1hr
+    console.log(`🏢 Booked: ${room.name}`);
+    res.json({ success: true, room });
+  } else {
+    res.status(400).json({ error: 'Room unavailable' });
+  }
 });
 
 // 🧪 TEST
 app.get('/api/test', (req, res) => {
-  res.json({ message: '✅ Backend Working! (Mock Mode)', employees, visitors });
+  res.json({ 
+    message: '✅ Backend Phase 2 Ready!', 
+    employees: employees.length, 
+    visitors: visitors.length,
+    appointments: appointments.length,
+    roomsAvailable: rooms.filter(r => r.available).length 
+  });
 });
 
-app.listen(5000, () => {
-  console.log('🚀 Backend: http://localhost:5000');
-  console.log('📱 Test: http://localhost:5000/api/test');
-  console.log('👥 Employees:', employees.length, 'Visitors:', visitors.length);
+const PORT = 5000;
+app.listen(PORT, () => {
+  console.log(`🚀 Backend Phase 2: http://localhost:${PORT}`);
+  console.log(`📱 Test: http://localhost:${PORT}/api/test`);
+  console.log(`👥 Employees: ${employees.length} | 👤 Visitors: ${visitors.length}`);
 });
