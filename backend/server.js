@@ -1,45 +1,72 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const cors = require('cors');
-const dotenv = require('dotenv');
-const socketIo = require('socket.io');
-const http = require('http');
-
-dotenv.config();
 const app = express();
-const server = http.createServer(app);
 
-// Middleware
-app.use(cors({ origin: 'http://localhost:3000', credentials: true }));
-app.use(express.json({ limit: '10mb' }));
-app.use('/uploads', express.static('uploads'));
+app.use(cors({ origin: "http://localhost:3000" }));
+app.use(express.json());
 
-// MongoDB
-mongoose.connect(process.env.MONGODB_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
-});
+let employees = [{ employeeId: 'EMP001', isClockedIn: false }];
+let visitors = [];
 
-// Socket.io
-const io = socketIo(server, {
-  cors: { origin: 'http://localhost:3000', methods: ['GET', 'POST'] }
-});
-
-// Routes
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/employees', require('./routes/employees'));
-app.use('/api/visitors', require('./routes/visitors'));
-app.use('/api/appointments', require('./routes/appointments'));
-app.use('/api/rooms', require('./routes/rooms'));
-
-// Socket events
-io.on('connection', (socket) => {
-  console.log('Receptionist connected:', socket.id);
+// 🕐 CLOCK IN/OUT
+app.post('/api/employees/clock', (req, res) => {
+  const { employeeId } = req.body;
+  const employee = employees.find(e => e.employeeId === employeeId) || 
+    { employeeId, isClockedIn: false };
   
-  socket.on('join-room', (roomId) => socket.join(roomId));
-  socket.on('visitor-checkin', (visitorData) => {
-    socket.broadcast.emit('new-visitor', visitorData);
+  employee.isClockedIn = !employee.isClockedIn;
+  employees = employees.filter(e => e.employeeId !== employeeId).concat(employee);
+  
+  console.log(`👨‍💼 ${employeeId}: ${employee.isClockedIn ? 'IN' : 'OUT'}`);
+  
+  res.json({ 
+    message: employee.isClockedIn ? 'Clocked In ✅' : 'Clocked Out ✅',
+    employee 
   });
 });
 
-server.listen(5000, () => console.log('🚀 Server running on port 5000'));
+// 👥 VISITOR CHECKIN
+app.post('/api/visitors/checkin', (req, res) => {
+  const visitor = { 
+    _id: Date.now(), 
+    ...req.body, 
+    checkInTime: new Date().toISOString() 
+  };
+  visitors.unshift(visitor);
+  console.log(`👤 New visitor: ${visitor.name}`);
+  res.json(visitor);
+});
+
+// 📋 TODAY'S VISITORS
+app.get('/api/visitors/today', (req, res) => {
+  res.json(visitors.slice(0, 10));
+});
+
+// Add after visitor routes
+let appointments = [];
+
+// 📅 APPOINTMENTS
+app.get('/api/appointments/today', (req, res) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayAppts = appointments.filter(a => new Date(a.startTime) >= today);
+  res.json(todayAppts);
+});
+
+app.post('/api/appointments', (req, res) => {
+  const appointment = { _id: Date.now(), ...req.body };
+  appointments.push(appointment);
+  console.log(`📅 New appointment: ${appointment.title}`);
+  res.json(appointment);
+});
+
+// 🧪 TEST
+app.get('/api/test', (req, res) => {
+  res.json({ message: '✅ Backend Working! (Mock Mode)', employees, visitors });
+});
+
+app.listen(5000, () => {
+  console.log('🚀 Backend: http://localhost:5000');
+  console.log('📱 Test: http://localhost:5000/api/test');
+  console.log('👥 Employees:', employees.length, 'Visitors:', visitors.length);
+});
